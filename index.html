@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Código Secreto - 4x4</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        .revealed { 
+            pointer-events: none; 
+            transform: scale(0.95);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        /* Cores específicas do jogo para os cards revelados */
+        .color-blue { background-color: #3b82f6 !important; color: white !important; border-color: #2563eb; }
+        .color-red { background-color: #ef4444 !important; color: white !important; border-color: #dc2626; }
+        .color-green { background-color: #10b981 !important; color: white !important; border-color: #059669; }
+        .color-black { background-color: #1f2937 !important; color: white !important; border-color: #000000; }
+        .color-neutral { background-color: #94a3b8 !important; color: white !important; border-color: #64748b; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header / Status -->
+    <header class="w-full max-w-2xl text-center mb-6">
+        <h1 class="text-4xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-red-400">CÓDIGO SECRETO</h1>
+        <div id="game-status" class="bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700 flex justify-between items-center">
+            <div id="turn-indicator" class="flex items-center gap-2">
+                <span class="text-sm uppercase tracking-widest opacity-70">Turno:</span>
+                <span id="current-team-text" class="font-bold px-3 py-1 rounded text-lg italic">---</span>
+            </div>
+            <div class="flex gap-4">
+                <div class="text-center">
+                    <p class="text-xs opacity-60">AZUL</p>
+                    <p id="score-blue" class="font-bold text-blue-400 text-xl">0</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-xs opacity-60">VERMELHO</p>
+                    <p id="score-red" class="font-bold text-red-400 text-xl">0</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Grid do Jogo -->
+    <main id="board" class="grid grid-cols-4 gap-3 w-full max-w-2xl aspect-square mb-8">
+        <!-- Cards serão gerados via JS -->
+    </main>
+
+    <!-- Controles Inferiores -->
+    <footer class="flex flex-wrap gap-4 justify-center">
+        <button onclick="toggleMap()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3 px-6 rounded-lg transition-all shadow-lg active:scale-95">
+            MOSTRAR MAPA (MESTRE)
+        </button>
+        <button onclick="endTurn()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-6 rounded-lg transition-all shadow-lg active:scale-95">
+            PULAR TURNO
+        </button>
+        <button onclick="initGame()" class="bg-white/10 hover:bg-white/20 text-white font-bold py-3 px-6 rounded-lg transition-all border border-white/20">
+            NOVO JOGO
+        </button>
+    </footer>
+
+    <!-- Modal do Mapa (Mestre) -->
+    <div id="map-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-600 max-w-sm w-full shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-center">MAPA SECRETO DO MESTRE</h2>
+            <div id="mini-map-grid" class="grid grid-cols-4 gap-2 mb-6 aspect-square">
+                <!-- Mini cards gerados via JS -->
+            </div>
+            <button onclick="toggleMap()" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-lg">
+                FECHAR MAPA
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Fim de Jogo -->
+    <div id="end-game-modal" class="fixed inset-0 bg-black/90 flex items-center justify-center hidden z-[60] p-4 text-center">
+        <div class="bg-slate-800 p-8 rounded-3xl border-4 border-slate-600 max-w-md w-full">
+            <h2 id="winner-text" class="text-4xl font-black mb-4 italic uppercase">TIME VENCEU!</h2>
+            <p id="reason-text" class="text-slate-400 mb-8 italic">Motivo da vitória...</p>
+            <button onclick="initGame()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-black py-4 rounded-xl text-xl shadow-lg transform hover:scale-105 transition-all">
+                JOGAR NOVAMENTE
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const wordsList = [
+            "Abelha", "Sorvete", "Gelo", "Sol", "América", "Banco", "Espada", "Caneta",
+            "Cachorro", "Laranja", "Chave", "Brasil", "Papel", "Teclado", "Cadeira", "Livro",
+            "Carro", "Navio", "Ponte", "Vento", "Fogo", "Pedra", "Árvore", "Relógio",
+            "Janela", "Espelho", "Mesa", "Telefone", "Sapato", "Chapéu", "Luva", "Escada",
+            "Estrela", "Lua", "Mar", "Rio", "Montanha", "Cidade", "País", "Globo",
+            "Avião", "Cinema", "Pizza", "Futebol", "Café", "Jardim", "Escola", "Vulcão",
+
+            "Tigre", "Leão", "Elefante", "Girafa", "Zebra", "Macaco", "Urso", "Lobo",
+            "Coelho", "Gato", "Rato", "Galinha", "Pato", "Cavalo", "Porco", "Baleia",
+
+            "Computador", "Mouse", "Monitor", "Internet", "Código", "Programa", "App", "Servidor",
+            "Rede", "Dados", "Arquivo", "Sistema", "Senha", "Login", "Upload", "Download",
+
+            "Praia", "Deserto", "Floresta", "Caverna", "Ilha", "Oceano", "Lago", "Cachoeira",
+            "Campo", "Planície", "Vale", "Trilha", "Céu", "Nuvem", "Tempestade", "Raio",
+
+            "Geladeira", "Fogão", "Microondas", "Liquidificador", "Panela", "Prato", "Copo", "Garfo",
+            "Faca", "Colher", "Toalha", "Sabão", "Escova", "Shampoo", "Espuma", "Banho",
+
+            "Professor", "Aluno", "Médico", "Engenheiro", "Advogado", "Policial", "Bombeiro", "Motorista",
+            "Piloto", "Artista", "Cantor", "Ator", "Chef", "Garçom", "Dentista", "Enfermeiro",
+
+            "Dragão", "Fada", "Mago", "Feitiço", "Poção", "Espírito", "Fantasma", "Monstro",
+            "Herói", "Vilão", "Reino", "Castelo", "Trono", "Coroa", "Armadura", "Tesouro",
+
+            "Amor", "Ódio", "Felicidade", "Tristeza", "Raiva", "Medo", "Coragem", "Esperança",
+            "Sonho", "Desejo", "Segredo", "Memória", "Ideia", "Pensamento", "Silêncio", "Som",
+
+            "Corrida", "Salto", "Natação", "Ciclismo", "Treino", "Força", "Velocidade", "Equilíbrio",
+            "Time", "Jogador", "Gol", "Vitória", "Derrota", "Competição", "Troféu", "Medalha",
+
+            "Vermelho", "Azul", "Verde", "Amarelo", "Roxo", "Preto", "Branco", "Cinza",
+            "Rosa", "Laranja", "Marrom", "Dourado", "Prateado", "Claro", "Escuro", "Colorido"
+        ];
+
+        let gameState = {
+            currentTeam: 'blue',
+            cards: [],
+            gameOver: false,
+            scores: { blue: 5, red: 5 }
+        };
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function initGame() {
+            gameState.gameOver = false;
+            document.getElementById('end-game-modal').classList.add('hidden');
+            document.getElementById('map-modal').classList.add('hidden');
+            
+            gameState.currentTeam = Math.random() > 0.5 ? 'blue' : 'red';
+            
+            const selectedWords = shuffle([...wordsList]).slice(0, 16);
+            
+            let types = [
+                ...Array(5).fill('blue'),
+                ...Array(5).fill('red'),
+                ...Array(5).fill('green'),
+                'black'
+            ];
+            types = shuffle(types);
+
+            gameState.cards = selectedWords.map((word, i) => ({
+                id: i,
+                word: word,
+                type: types[i],
+                revealed: false
+            }));
+
+            gameState.scores.blue = 5;
+            gameState.scores.red = 5;
+
+            renderBoard();
+            renderMiniMap();
+            updateStatus();
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            gameState.cards.forEach((card, i) => {
+                const cardEl = document.createElement('div');
+                cardEl.id = `card-${i}`;
+                cardEl.className = `
+                    relative bg-slate-100 text-slate-800 rounded-lg flex items-center justify-center p-2 
+                    text-center font-bold text-sm sm:text-base cursor-pointer shadow-md border-b-4 border-slate-300
+                    hover:-translate-y-1 hover:bg-white transition-all duration-200 select-none
+                `;
+                cardEl.innerText = card.word.toUpperCase();
+                cardEl.onclick = () => revealCard(i);
+                board.appendChild(cardEl);
+            });
+        }
+
+        function renderMiniMap() {
+            const grid = document.getElementById('mini-map-grid');
+            grid.innerHTML = '';
+            
+            gameState.cards.forEach(card => {
+                const dot = document.createElement('div');
+                let colorClass = '';
+                switch(card.type) {
+                    case 'blue': colorClass = 'bg-blue-500'; break;
+                    case 'red': colorClass = 'bg-red-500'; break;
+                    case 'green': colorClass = 'bg-emerald-500'; break;
+                    case 'black': colorClass = 'bg-slate-950 ring-1 ring-white/30'; break;
+                }
+                dot.className = `${colorClass} rounded-sm w-full h-full border border-black/20`;
+                grid.appendChild(dot);
+            });
+        }
+
+        function revealCard(index) {
+            if (gameState.gameOver || gameState.cards[index].revealed) return;
+
+            const card = gameState.cards[index];
+            card.revealed = true;
+            
+            const cardUI = document.getElementById(`card-${index}`);
+            cardUI.classList.add('revealed');
+            
+            // Aplicar a cor correspondente ao tipo do card
+            if (card.type === 'blue') {
+                cardUI.classList.add('color-blue');
+                gameState.scores.blue--;
+            } else if (card.type === 'red') {
+                cardUI.classList.add('color-red');
+                gameState.scores.red--;
+            } else if (card.type === 'green') {
+                cardUI.classList.add('color-neutral');
+            } else if (card.type === 'black') {
+                cardUI.classList.add('color-black');
+                endGame(gameState.currentTeam === 'blue' ? 'red' : 'blue', 'Você revelou o ASSASSINO!');
+                return;
+            }
+
+            updateStatus();
+            checkWin();
+
+            // Se a cor revelada não for a do time atual, passa o turno
+            if (!gameState.gameOver && card.type !== gameState.currentTeam) {
+                setTimeout(endTurn, 600); // Pequeno delay para o jogador ver a cor antes de trocar
+            }
+        }
+
+        function endTurn() {
+            if (gameState.gameOver) return;
+            gameState.currentTeam = gameState.currentTeam === 'blue' ? 'red' : 'blue';
+            updateStatus();
+        }
+
+        function updateStatus() {
+            const teamText = document.getElementById('current-team-text');
+            teamText.innerText = gameState.currentTeam === 'blue' ? 'TIME AZUL' : 'TIME VERMELHO';
+            
+            if (gameState.currentTeam === 'blue') {
+                teamText.className = 'font-bold px-4 py-1 rounded-full text-lg color-blue transition-colors duration-500';
+            } else {
+                teamText.className = 'font-bold px-4 py-1 rounded-full text-lg color-red transition-colors duration-500';
+            }
+
+            document.getElementById('score-blue').innerText = gameState.scores.blue;
+            document.getElementById('score-red').innerText = gameState.scores.red;
+        }
+
+        function checkWin() {
+            if (gameState.scores.blue === 0) {
+                endGame('blue', 'O Time Azul localizou todos os seus agentes!');
+            } else if (gameState.scores.red === 0) {
+                endGame('red', 'O Time Vermelho localizou todos os seus agentes!');
+            }
+        }
+
+        function endGame(winner, reason) {
+            gameState.gameOver = true;
+            const modal = document.getElementById('end-game-modal');
+            const winText = document.getElementById('winner-text');
+            const reasonText = document.getElementById('reason-text');
+
+            winText.innerText = winner === 'blue' ? 'VITÓRIA DO TIME AZUL' : 'VITÓRIA DO TIME VERMELHO';
+            winText.className = `text-4xl font-black mb-4 italic uppercase ${winner === 'blue' ? 'text-blue-400' : 'text-red-400'}`;
+            reasonText.innerText = reason;
+            
+            modal.classList.remove('hidden');
+        }
+
+        function toggleMap() {
+            const modal = document.getElementById('map-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
